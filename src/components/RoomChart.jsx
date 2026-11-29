@@ -1,6 +1,6 @@
 import { Line } from 'react-chartjs-2'
 import { CategoryScale, Chart as ChartJS, Filler, Legend, LinearScale, LineElement, PointElement, Tooltip } from 'chart.js'
-import { METRICS, timeOf } from '../sensors.js'
+import { METRICS, isValid, timeOf } from '../sensors.js'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend)
 ChartJS.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif"
@@ -36,7 +36,10 @@ function compareChart(readings) {
   return <Line data={data} options={options} />
 }
 
-export default function RoomChart({ readings, metric }) {
+export default function RoomChart({ readings: all, metric }) {
+  // Alleen metingen waarvan de getoonde waarde(n) geldig zijn.
+  const keys = metric === 'compare' ? ['temperature', 'humidity'] : [metric]
+  const readings = all.filter((r) => keys.every((k) => isValid(k, r[k])))
   if (readings.length === 0) return <p className="muted">Geen geldige metingen. Mogelijk is de sensor defect.</p>
   if (metric === 'compare') return compareChart(readings)
   const m = METRICS[metric]

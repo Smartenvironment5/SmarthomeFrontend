@@ -122,6 +122,7 @@ input:focus { border-color: var(--brand); background: var(--card); }
 .panel { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
 .panel.ring-high { box-shadow: inset 0 0 0 2px #a13f00; }
 .panel.ring-low { box-shadow: inset 0 0 0 2px #1f45b8; }
+.panel.ring-invalid { box-shadow: inset 0 0 0 2px #c62f3a; }
 .big { font-size: 32px; font-weight: 700; letter-spacing: -0.025em; }
 .big small { font-size: 15px; font-weight: 600; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
 

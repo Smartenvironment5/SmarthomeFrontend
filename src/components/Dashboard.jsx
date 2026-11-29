@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import RoomChart from './RoomChart.jsx'
-import { METRICS, STATUS, fmt, isValid, statusOf, timeOf } from '../sensors.js'
+import { POLL_MS } from '../App.jsx'
+import { METRICS, STATUS, fetchTelemetry, fmt, isValid, statusOf, timeOf } from '../sensors.js'
 
 const KEYS = Object.keys(METRICS)
 
@@ -17,11 +18,12 @@ function Badge({ status }) {
 function alertsFor(devices) {
   const alerts = []
   devices.forEach((d) => {
-    if (!isValid(d)) return alerts.push({ room: d.deviceName, status: 'invalid', text: 'ongeldige meting, sensor mogelijk defect' })
     KEYS.forEach((k) => {
       const s = statusOf(k, d[k])
       const m = METRICS[k]
-      if (s !== 'ok') alerts.push({ room: d.deviceName, status: s, text: `${m.label.toLowerCase()} ${fmt(d[k], m.dec)} ${m.unit} (grens ${m.lo}–${m.hi} ${m.unit})` })
+      const value = `${m.label.toLowerCase()} ${fmt(d[k], m.dec)} ${m.unit}`
+      if (s === 'invalid') alerts.push({ room: d.deviceName, status: s, text: `${value} kan niet, sensor mogelijk defect` })
+      else if (s !== 'ok') alerts.push({ room: d.deviceName, status: s, text: `${value} (grens ${m.lo}–${m.hi} ${m.unit})` })
     })
   })
   return alerts
@@ -60,13 +62,13 @@ function Overview({ devices, open }) {
             {KEYS.map((k) => (
               <div key={k} className="metric-row">
                 <span className="muted">{METRICS[k].label}</span>
-                {isValid(d) ? (
+                {isValid(k, d[k]) ? (
                   <span className="metric-val">
                     <b>{fmt(d[k], METRICS[k].dec)}</b> <small>{METRICS[k].unit}</small>
                     <Badge status={statusOf(k, d[k])} />
                   </span>
                 ) : (
-                  <span className="muted">ongeldig</span>
+                  <Badge status="invalid" />
                 )}
               </div>
             ))}
@@ -77,12 +79,35 @@ function Overview({ devices, open }) {
   )
 }
 
-function Room({ readings }) {
+function Room({ latest }) {
   const [metric, setMetric] = useState('temperature')
-  const latest = readings.at(-1)
-  const valid = readings.filter(isValid)
+  const [readings, setReadings] = useState(null) // null = laden
+  const [error, setError] = useState('')
+  const id = latest.deviceId
+
+  useEffect(() => {
+    let stop = false
+    async function load() {
+      try {
+        const list = await fetchTelemetry(id)
+        if (!stop) {
+          setReadings(list)
+          setError('')
+        }
+      } catch {
+        if (!stop) setError('Historie kon niet worden opgehaald. Probeer het later opnieuw.')
+      }
+    }
+    load()
+    const timer = setInterval(load, POLL_MS)
+    return () => {
+      stop = true
+      clearInterval(timer)
+    }
+  }, [id])
+
+  const from = readings?.[0] && new Date(readings[0].timestamp).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' })
   const m = METRICS[metric] // undefined bij 'compare'
-  const ok = isValid(latest)
 
   return (
     <div className="stack">
@@ -91,7 +116,7 @@ function Room({ readings }) {
           <div>
             <div className="chart-title">{m ? `${m.label} (${m.unit})` : 'Temperatuur vs. luchtvochtigheid'}</div>
             <div className="muted small">
-              Sinds openen dashboard · {latest.deviceName}{m && ` · grens ${m.lo}–${m.hi} ${m.unit}`}
+              {from ? `Sinds ${from}` : 'Historie'} · {latest.deviceName}{m && ` · grens ${m.lo}–${m.hi} ${m.unit}`}
             </div>
           </div>
           <div className="tabs">
@@ -102,21 +127,21 @@ function Room({ readings }) {
           </div>
         </div>
         <div className="chart-box">
-          <RoomChart readings={valid} metric={metric} />
+          {error ? <p className="error">{error}</p> : readings === null ? <p className="muted">Historie laden…</p> : <RoomChart readings={readings} metric={metric} />}
         </div>
       </div>
 
       <div className="panel-grid">
         {KEYS.map((k) => {
-          const s = ok ? statusOf(k, latest[k]) : null
+          const s = statusOf(k, latest[k])
           return (
-            <div key={k} className={`card panel ${s && s !== 'ok' ? `ring-${s}` : ''}`}>
+            <div key={k} className={`card panel ring-${s}`}>
               <div className="room-name small-name">
                 <div className="icon-box"><span className="ms" aria-hidden="true">{METRICS[k].icon}</span></div>
                 {METRICS[k].label}
               </div>
-              <div className="big">{ok ? fmt(latest[k], METRICS[k].dec) : '—'}<small>{METRICS[k].unit}</small></div>
-              {s ? <Badge status={s} /> : <span className="error">Ongeldige meting</span>}
+              <div className="big">{s === 'invalid' ? '—' : fmt(latest[k], METRICS[k].dec)}<small>{METRICS[k].unit}</small></div>
+              <Badge status={s} />
               <div className="muted small">Grens {METRICS[k].lo}–{METRICS[k].hi} {METRICS[k].unit} · {timeOf(latest.timestamp)}</div>
             </div>
           )
@@ -134,11 +159,10 @@ function Room({ readings }) {
   )
 }
 
-export default function Dashboard({ history, error, onLogout }) {
+export default function Dashboard({ devices, error, onLogout }) {
   const [view, setView] = useState('overview') // 'overview' of een deviceId
   const [menu, setMenu] = useState(false)
-  const devices = Object.values(history).map((list) => list.at(-1))
-  const room = history[view]
+  const room = devices.find((d) => d.deviceId === view)
   const lastTs = devices.map((d) => d.timestamp).sort().at(-1)
 
   const nav = [{ id: 'overview', icon: 'dashboard', label: 'Overzicht' }].concat(
@@ -161,9 +185,9 @@ export default function Dashboard({ history, error, onLogout }) {
         <header className="topbar">
           <div>
             <div className="muted small">
-              {room ? `Overzicht / ${room.at(-1).deviceName}` : `Alle kamers${lastTs ? ` · laatst bijgewerkt ${timeOf(lastTs)}` : ''}`}
+              {room ? `Overzicht / ${room.deviceName}` : `Alle kamers${lastTs ? ` · laatst bijgewerkt ${timeOf(lastTs)}` : ''}`}
             </div>
-            <h1>{room ? room.at(-1).deviceName : 'Overzicht'}</h1>
+            <h1>{room ? room.deviceName : 'Overzicht'}</h1>
           </div>
           <div className="menu-wrap">
             <button className="avatar" aria-label="Accountmenu" onClick={() => setMenu(!menu)}>
@@ -179,7 +203,7 @@ export default function Dashboard({ history, error, onLogout }) {
 
         {error && <div className="card error-card" role="alert">{error}</div>}
         {!error && devices.length === 0 && <div className="card muted">Nog geen sensordata ontvangen van de backend.</div>}
-        {room ? <Room readings={room} /> : <Overview devices={devices} open={setView} />}
+        {room ? <Room key={room.deviceId} latest={room} /> : <Overview devices={devices} open={setView} />}
       </main>
     </div>
   )

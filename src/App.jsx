@@ -4,11 +4,11 @@ import Auth from './components/Auth.jsx'
 import Dashboard from './components/Dashboard.jsx'
 import { fetchLatest } from './sensors.js'
 
-const POLL_MS = 30000 // backend poller ververst ook elke 30 s
+export const POLL_MS = 30000 // backend poller ververst ook elke 30 s
 
 export default function App() {
   const [screen, setScreen] = useState('landing') // landing | login | forgot | app
-  const [history, setHistory] = useState({}) // deviceId -> metingen (oud -> nieuw)
+  const [devices, setDevices] = useState([]) // laatste meting per meetpunt
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -16,16 +16,10 @@ export default function App() {
     let stop = false
     async function load() {
       try {
-        const m = await fetchLatest()
+        const list = await fetchLatest()
         if (stop) return
         setError('')
-        if (!m) return
-        setHistory((h) => {
-          const list = h[m.deviceId] ?? []
-          if (list.at(-1)?.timestamp === m.timestamp) return h
-          // shortcut: geschiedenis leeft alleen in de browser; vervangen zodra de backend /telemetry doorgeeft.
-          return { ...h, [m.deviceId]: [...list, m].slice(-500) }
-        })
+        setDevices(list.toSorted((a, b) => a.deviceId.localeCompare(b.deviceId)))
       } catch {
         if (!stop) setError('Backend niet bereikbaar. Controleer of de API draait en probeer het opnieuw.')
       }
@@ -39,6 +33,6 @@ export default function App() {
   }, [screen])
 
   if (screen === 'landing') return <Landing onLogin={() => setScreen('login')} />
-  if (screen === 'app') return <Dashboard history={history} error={error} onLogout={() => setScreen('login')} />
+  if (screen === 'app') return <Dashboard devices={devices} error={error} onLogout={() => setScreen('login')} />
   return <Auth mode={screen} go={setScreen} />
 }
