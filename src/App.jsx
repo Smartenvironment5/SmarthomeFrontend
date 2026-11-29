@@ -33,6 +33,8 @@ export default function App() {
   }, [screen])
 
   if (screen === 'landing') return <Landing onLogin={() => setScreen('login')} />
-  if (screen === 'app') return <Dashboard devices={devices} error={error} onLogout={() => setScreen('login')} />
+  // shortcut: backend heeft nog geen login met rollen, dus iedereen is admin; vervangen door de rol uit de login-response.
+  const isAdmin = true
+  if (screen === 'app') return <Dashboard devices={devices} error={error} isAdmin={isAdmin} onLogout={() => setScreen('login')} />
   return <Auth mode={screen} go={setScreen} />
 }

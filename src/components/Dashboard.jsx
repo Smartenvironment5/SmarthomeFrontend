@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import RoomChart from './RoomChart.jsx'
+import CreateAccount from './CreateAccount.jsx'
 import { POLL_MS } from '../App.jsx'
 import { METRICS, STATUS, fetchTelemetry, fmt, isValid, statusOf, timeOf } from '../sensors.js'
 
@@ -159,22 +160,32 @@ function Room({ latest }) {
   )
 }
 
-export default function Dashboard({ devices, error, onLogout }) {
-  const [view, setView] = useState('overview') // 'overview' of een deviceId
+export default function Dashboard({ devices, error, isAdmin, onLogout }) {
+  const [view, setView] = useState('overview') // 'overview', 'account' of een deviceId
   const [menu, setMenu] = useState(false)
   const room = devices.find((d) => d.deviceId === view)
+  const isAccount = isAdmin && view === 'account'
   const lastTs = devices.map((d) => d.timestamp).sort().at(-1)
 
   const nav = [{ id: 'overview', icon: 'dashboard', label: 'Overzicht' }].concat(
     devices.map((d) => ({ id: d.deviceId, icon: 'sensors', label: d.deviceName })),
   )
+  const go = (id) => {
+    setView(id)
+    setMenu(false)
+  }
+
+  let crumb = `Alle kamers${lastTs ? ` · laatst bijgewerkt ${timeOf(lastTs)}` : ''}`
+  let title = 'Overzicht'
+  if (room) [crumb, title] = [`Overzicht / ${room.deviceName}`, room.deviceName]
+  if (isAccount) [crumb, title] = ['Beheer', 'Account aanmaken']
 
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="side-logo"><span /></div>
         {nav.map((n) => (
-          <button key={n.id} className={`nav-btn ${view === n.id ? 'active' : ''}`} onClick={() => setView(n.id)}>
+          <button key={n.id} className={`nav-btn ${view === n.id ? 'active' : ''}`} onClick={() => go(n.id)}>
             <span className="ms" aria-hidden="true">{n.icon}</span>
             <span>{n.label}</span>
           </button>
@@ -184,10 +195,8 @@ export default function Dashboard({ devices, error, onLogout }) {
       <main className="main">
         <header className="topbar">
           <div>
-            <div className="muted small">
-              {room ? `Overzicht / ${room.deviceName}` : `Alle kamers${lastTs ? ` · laatst bijgewerkt ${timeOf(lastTs)}` : ''}`}
-            </div>
-            <h1>{room ? room.deviceName : 'Overzicht'}</h1>
+            <div className="muted small">{crumb}</div>
+            <h1>{title}</h1>
           </div>
           <div className="menu-wrap">
             <button className="avatar" aria-label="Accountmenu" onClick={() => setMenu(!menu)}>
@@ -195,15 +204,25 @@ export default function Dashboard({ devices, error, onLogout }) {
             </button>
             {menu && (
               <div className="menu">
+                {isAdmin && (
+                  <button onClick={() => go('account')}><span className="ms" aria-hidden="true">person_add</span>Account aanmaken</button>
+                )}
+                {/* Uitloggen staat altijd onderaan */}
                 <button onClick={onLogout}><span className="ms" aria-hidden="true">logout</span>Uitloggen</button>
               </div>
             )}
           </div>
         </header>
 
-        {error && <div className="card error-card" role="alert">{error}</div>}
-        {!error && devices.length === 0 && <div className="card muted">Nog geen sensordata ontvangen van de backend.</div>}
-        {room ? <Room key={room.deviceId} latest={room} /> : <Overview devices={devices} open={setView} />}
+        {isAccount ? (
+          <CreateAccount />
+        ) : (
+          <>
+            {error && <div className="card error-card" role="alert">{error}</div>}
+            {!error && devices.length === 0 && <div className="card muted">Nog geen sensordata ontvangen van de backend.</div>}
+            {room ? <Room key={room.deviceId} latest={room} /> : <Overview devices={devices} open={setView} />}
+          </>
+        )}
       </main>
     </div>
   )
