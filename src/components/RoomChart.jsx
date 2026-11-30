@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Line } from 'react-chartjs-2'
 import { CategoryScale, Chart as ChartJS, Filler, Legend, LinearScale, LineElement, PointElement, Tooltip } from 'chart.js'
 import { METRICS, isValid, timeOf } from '../sensors.js'
@@ -5,6 +6,14 @@ import { METRICS, isValid, timeOf } from '../sensors.js'
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend)
 ChartJS.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif"
 ChartJS.defaults.color = '#5A5650'
+
+// Keuzes voor de periode in de grafiek (in uren)
+const PERIODES = [
+  { label: '30 min', uren: 0.5 },
+  { label: '1 uur', uren: 1 },
+  { label: '2 uur', uren: 2 },
+  { label: '4 uur', uren: 4 },
+]
 
 const base = {
   responsive: true,
@@ -37,11 +46,28 @@ function compareChart(readings) {
 }
 
 export default function RoomChart({ readings: all, metric }) {
+  const [uren, setUren] = useState(4) // gekozen periode, standaard 4 uur
+
+  // Alleen de metingen van de laatste X uur
+  const grens = Date.now() - uren * 60 * 60 * 1000
+  const inPeriode = all.filter((r) => new Date(r.timestamp).getTime() >= grens)
+
+  // Knoppen om de periode te kiezen
+  const knoppen = (
+    <div className="tabs">
+      {PERIODES.map((p) => (
+        <button key={p.label} className={p.uren === uren ? 'active' : ''} onClick={() => setUren(p.uren)}>
+          {p.label}
+        </button>
+      ))}
+    </div>
+  )
+
   // Alleen metingen waarvan de getoonde waarde(n) geldig zijn.
   const keys = metric === 'compare' ? ['temperature', 'humidity'] : [metric]
-  const readings = all.filter((r) => keys.every((k) => isValid(k, r[k])))
-  if (readings.length === 0) return <p className="muted">Geen geldige metingen. Mogelijk is de sensor defect.</p>
-  if (metric === 'compare') return compareChart(readings)
+  const readings = inPeriode.filter((r) => keys.every((k) => isValid(k, r[k])))
+  if (readings.length === 0) return <div className="chart-wrap">{knoppen}<p className="muted">Geen geldige metingen in deze periode.</p></div>
+  if (metric === 'compare') return <div className="chart-wrap">{knoppen}<div className="chart-canvas">{compareChart(readings)}</div></div>
   const m = METRICS[metric]
 
   const flat = (v) => readings.map(() => v)
@@ -63,5 +89,5 @@ export default function RoomChart({ readings: all, metric }) {
     },
   }
 
-  return <Line data={data} options={options} />
+  return <div className="chart-wrap">{knoppen}<div className="chart-canvas"><Line data={data} options={options} /></div></div>
 }

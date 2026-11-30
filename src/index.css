@@ -143,3 +143,7 @@ select { height: 52px; border-radius: 14px; border: 1.5px solid #aaa; background
   .hero-nav, .hero-body { padding: 24px 20px; }
   .room-grid { grid-template-columns: 1fr; }
 }
+/* Periode-knoppen boven de grafiek, de grafiek vult de rest */
+.chart-wrap { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.chart-wrap .tabs { align-self: flex-start; }
+.chart-canvas { position: relative; flex: 1; min-height: 0; }
