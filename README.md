@@ -1,6 +1,6 @@
 # SmarthomeFrontend
 
-The React frontend for the Smarthome project.
+The React + Vite frontend for the Smarthome project.
 
 ## Prerequisites
 
@@ -9,6 +9,7 @@ Make sure you have the following software installed before you begin:
 - [Node.js](https://nodejs.org/) (v20.19+, v22.12+, or the latest LTS version)
 - npm (included automatically with Node.js)
 - [Git](https://git-scm.com/)
+- The running **smarthome-backend** API (`http://localhost:5100`) and SQL Server Docker container (see the backend README)
 
 Verify your installed versions in the terminal:
 
@@ -21,7 +22,7 @@ npm -v
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/Smartenvironment5/SmarthomeFrontend
+   git clone [https://github.com/Smartenvironment5/SmarthomeFrontend](https://github.com/Smartenvironment5/SmarthomeFrontend)
    cd SmarthomeFrontend
    ```
 
@@ -30,15 +31,33 @@ npm -v
    npm install
    ```
 
+3. **Configure environment variables:**
+   Create a `.env` file in the root folder (`SmarthomeFrontend/.env`) — or copy `.env.example` if present — and set the backend URL (without a trailing slash):
+   ```env
+   VITE_API_BASE_URL=http://localhost:5100
+   ```
+   > **Note:** Restart the dev server (`Ctrl + C`, then `npm run dev`) whenever you edit `.env`.
+
 ## Running the Project
 
-Start the local development server:
+1. Make sure Docker Desktop, the database, and the backend API are running on `http://localhost:5100`.
+2. Start the local frontend development server:
+   ```bash
+   npm run dev
+   ```
+3. Open the URL displayed in your terminal (default: `http://localhost:5173`). Press `Ctrl + C` in the terminal to stop the server.
 
-```bash
-npm run dev
+## Project Structure
+
+```text
+src/
+├── api/          # API client and service modules (auth, sensor, user)
+├── assets/       # Static images and icons
+├── components/   # Reusable UI, layout, sensor cards, and Chart.js graphs
+├── context/      # React Context providers (e.g., AuthContext)
+├── pages/        # Route-level pages (Landing, Login, Register, Dashboard, Profile)
+└── utils/        # Helper functions (formatters, validators)
 ```
-
-Open the URL displayed in your terminal (default: `http://localhost:5173`). Press `Ctrl + C` in the terminal to stop the server.
 
 ## Available Scripts
 
@@ -66,20 +85,5 @@ Remove-Item -Recurse -Force node_modules, package-lock.json
 npm install
 ```
 
-
-# React + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+**`Failed to fetch` when connecting to the backend:**
+- Verify `VITE_API_BASE_URL=
