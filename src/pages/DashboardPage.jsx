@@ -7,28 +7,40 @@ import SensorDashboard from '../components/SensorDashboard';
 export default function DashboardPage({ selectedRoom = 'Woonkamer' }) {
   const [metrics, setMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [hasMissingApi, setHasMissingApi] = useState(false);
+  const [isFallback, setIsFallback] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
+
+    function applyFallback() {
+      const fallbackData = {
+        temperature: 21.4,
+        humidity: 64,
+        pressure: 1013,
+        timestamp: new Date().toISOString(),
+        deviceId: 'Sensor-01',
+      };
+      setMetrics(parseSensorMetrics(fallbackData, selectedRoom));
+      setIsFallback(true);
+    }
 
     async function loadSensorData() {
       try {
         const rawData = await getLatestSensorData();
         if (!isMounted) return;
 
-        const parsed = parseSensorMetrics(rawData, selectedRoom);
-        if (!parsed) {
-          setMetrics(null);
-          setHasMissingApi(true);
+        const hasLiveValues =
+          rawData && (rawData.temperature != null || rawData.Temperature != null);
+
+        if (!hasLiveValues) {
+          applyFallback();
         } else {
-          setMetrics(parsed);
-          setHasMissingApi(false);
+          setMetrics(parseSensorMetrics(rawData, selectedRoom));
+          setIsFallback(false);
         }
       } catch {
         if (!isMounted) return;
-        setMetrics(null);
-        setHasMissingApi(true);
+        applyFallback();
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -43,23 +55,25 @@ export default function DashboardPage({ selectedRoom = 'Woonkamer' }) {
     };
   }, [selectedRoom]);
 
-  if (loading) {
+  if (loading || !metrics) {
     return <p>Sensorgegevens laden...</p>;
   }
 
-  if (hasMissingApi || !metrics) {
-    return (
-      <div className="empty-state-card">
-        <h2 className="empty-state-card__title">Geen sensorgegevens gevonden</h2>
-        <p className="empty-state-card__text">
-          Er is nog geen actieve sensor-API gekoppeld om live metingen op te halen.
-        </p>
-        <Link to="/profile" className="empty-state-card__link">
-          Koppel een API
-        </Link>
-      </div>
-    );
-  }
+  return (
+    <>
+      {isFallback && (
+        <div className="demo-banner" role="status">
+          <div className="demo-banner__content">
+            <strong>Let op — Nepdata (demo):</strong> Er is nog geen API-key gekoppeld, dus je
+            bekijkt momenteel gesimuleerde sensorgegevens.
+          </div>
+          <Link to="/profile" className="demo-banner__link">
+            Koppel een API
+          </Link>
+        </div>
+      )}
 
-  return <SensorDashboard metrics={metrics} room={selectedRoom} />;
+      <SensorDashboard metrics={metrics} room={selectedRoom} />
+    </>
+  );
 }
