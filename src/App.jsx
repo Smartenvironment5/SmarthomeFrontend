@@ -1,122 +1,56 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react'
+import LandingPage from './pages/LandingPage.jsx'
+import LoginPage from './pages/LoginPage.jsx'
+import MainLayout from './components/MainLayout.jsx'
+import { POLL_MS, fetchLatest } from './api/sensorService.js'
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [screen, setScreen] = useState('landing') // landing | login | forgot | app
+  const [devices, setDevices] = useState([]) // laatste meting per meetpunt
+  const [error, setError] = useState('')
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+  useEffect(() => {
+    if (screen !== 'app') return
+    let stop = false
 
-      <div className="ticks"></div>
+    async function load() {
+      try {
+        const list = await fetchLatest()
+        if (stop) return
+        setError('')
+        setDevices(list.toSorted((a, b) => a.deviceId.localeCompare(b.deviceId)))
+      } catch {
+        if (!stop) {
+          setError('Backend niet bereikbaar. Controleer of de API draait en probeer het opnieuw.')
+        }
+      }
+    }
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+    load()
+    const id = setInterval(load, POLL_MS)
+    return () => {
+      stop = true
+      clearInterval(id)
+    }
+  }, [screen])
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+  if (screen === 'landing') {
+    return <LandingPage onLogin={() => setScreen('login')} />
+  }
+
+  // shortcut: backend heeft nog geen login met rollen, dus iedereen is admin; vervangen door de rol uit de login-response.
+  const isAdmin = true
+
+  if (screen === 'app') {
+    return (
+      <MainLayout
+        devices={devices}
+        error={error}
+        isAdmin={isAdmin}
+        onLogout={() => setScreen('login')}
+      />
+    )
+  }
+
+  return <LoginPage mode={screen} go={setScreen} />
 }
-
-export default App
