@@ -35,3 +35,6 @@ export const fetchLatest = () => get('/devices/latest')
 // Historie van één meetpunt, omgedraaid naar oud -> nieuw voor de grafiek.
 export const fetchTelemetry = async (deviceId) =>
   (await get(`/devices/${encodeURIComponent(deviceId)}/telemetry`)).measurements.toReversed()
+
+// Buitenweer (tweede databron) via onze backend.
+export const fetchWeather = () => get('/weather')

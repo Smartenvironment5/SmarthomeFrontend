@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import RoomChart from './RoomChart.jsx'
 import CreateAccount from './CreateAccount.jsx'
+import Weather from './Weather.jsx'
 import { POLL_MS } from '../App.jsx'
 import { METRICS, STATUS, fetchTelemetry, fmt, isValid, statusOf, timeOf } from '../sensors.js'
 
@@ -49,7 +50,8 @@ function Overview({ devices, open }) {
         </div>
       )}
       <div className="room-grid">
-        {devices.map((d) => (
+                <Weather />
+        {devices.map((d) => (    
           <div key={d.deviceId} className="card room-card">
             <div className="room-head">
               <div className="room-name">
@@ -226,4 +228,5 @@ export default function Dashboard({ devices, error, isAdmin, onLogout }) {
       </main>
     </div>
   )
+  
 }
