@@ -1,79 +1,87 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getLatestSensorData } from '../api/sensorService';
-import { parseSensorMetrics } from '../utils/formatters';
-import SensorDashboard from '../components/SensorDashboard';
+import { useEffect, useState } from 'react'
+import SensorChart from '../components/SensorChart.jsx'
+import { Badge } from '../components/SensorCard.jsx'
+import { POLL_MS, fetchTelemetry } from '../api/sensorService.js'
+import { METRICS, fmt, statusOf, timeOf } from '../utils/formatters.js'
 
-export default function DashboardPage({ selectedRoom = 'Woonkamer' }) {
-  const [metrics, setMetrics] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [isFallback, setIsFallback] = useState(false);
+const KEYS = Object.keys(METRICS)
+
+export default function DashboardPage({ latest }) {
+  const [metric, setMetric] = useState('temperature')
+  const [readings, setReadings] = useState(null) // null = laden
+  const [error, setError] = useState('')
+  const id = latest.deviceId
 
   useEffect(() => {
-    let isMounted = true;
-
-    function applyFallback() {
-      const fallbackData = {
-        temperature: 21.4,
-        humidity: 64,
-        pressure: 1013,
-        timestamp: new Date().toISOString(),
-        deviceId: 'Sensor-01',
-      };
-      setMetrics(parseSensorMetrics(fallbackData, selectedRoom));
-      setIsFallback(true);
-    }
-
-    async function loadSensorData() {
+    let stop = false
+    async function load() {
       try {
-        const rawData = await getLatestSensorData();
-        if (!isMounted) return;
-
-        const hasLiveValues =
-          rawData && (rawData.temperature != null || rawData.Temperature != null);
-
-        if (!hasLiveValues) {
-          applyFallback();
-        } else {
-          setMetrics(parseSensorMetrics(rawData, selectedRoom));
-          setIsFallback(false);
+        const list = await fetchTelemetry(id)
+        if (!stop) {
+          setReadings(list)
+          setError('')
         }
       } catch {
-        if (!isMounted) return;
-        applyFallback();
-      } finally {
-        if (isMounted) setLoading(false);
+        if (!stop) setError('Historie kon niet worden opgehaald. Probeer het later opnieuw.')
       }
     }
-
-    loadSensorData();
-    const interval = setInterval(loadSensorData, 15000);
-
+    load()
+    const timer = setInterval(load, POLL_MS)
     return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
-  }, [selectedRoom]);
+      stop = true
+      clearInterval(timer)
+    }
+  }, [id])
 
-  if (loading || !metrics) {
-    return <p>Sensorgegevens laden...</p>;
-  }
+  const from = readings?.[0] && new Date(readings[0].timestamp).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' })
+  const m = METRICS[metric] // undefined bij 'compare'
 
   return (
-    <>
-      {isFallback && (
-        <div className="demo-banner" role="status">
-          <div className="demo-banner__content">
-            <strong>Let op — Nepdata (demo):</strong> Er is nog geen API-key gekoppeld, dus je
-            bekijkt momenteel gesimuleerde sensorgegevens.
+    <div className="stack">
+      <div className="card chart-card">
+        <div className="chart-head">
+          <div>
+            <div className="chart-title">{m ? `${m.label} (${m.unit})` : 'Temperatuur vs. luchtvochtigheid'}</div>
+            <div className="muted small">
+              {from ? `Sinds ${from}` : 'Historie'} · {latest.deviceName}{m && ` · grens ${m.lo}–${m.hi} ${m.unit}`}
+            </div>
           </div>
-          <Link to="/profile" className="demo-banner__link">
-            Koppel een API
-          </Link>
+          <div className="tabs">
+            {KEYS.map((k) => (
+              <button key={k} className={k === metric ? 'active' : ''} onClick={() => setMetric(k)}>{METRICS[k].label}</button>
+            ))}
+            <button className={metric === 'compare' ? 'active' : ''} onClick={() => setMetric('compare')}>Vergelijk</button>
+          </div>
         </div>
-      )}
+        <div className="chart-box">
+          {error ? <p className="error">{error}</p> : readings === null ? <p className="muted">Historie laden…</p> : <SensorChart readings={readings} metric={metric} />}
+        </div>
+      </div>
 
-      <SensorDashboard metrics={metrics} room={selectedRoom} />
-    </>
-  );
+      <div className="panel-grid">
+        {KEYS.map((k) => {
+          const s = statusOf(k, latest[k])
+          return (
+            <div key={k} className={`card panel ring-${s}`}>
+              <div className="room-name small-name">
+                <div className="icon-box"><span className="ms" aria-hidden="true">{METRICS[k].icon}</span></div>
+                {METRICS[k].label}
+              </div>
+              <div className="big">{s === 'invalid' ? '—' : fmt(latest[k], METRICS[k].dec)}<small>{METRICS[k].unit}</small></div>
+              <Badge status={s} />
+              <div className="muted small">Grens {METRICS[k].lo}–{METRICS[k].hi} {METRICS[k].unit} · {timeOf(latest.timestamp)}</div>
+            </div>
+          )
+        })}
+        <div className="card panel">
+          <div className="room-name small-name">
+            <div className="icon-box"><span className="ms" aria-hidden="true">sensors</span></div>
+            Metingen
+          </div>
+          <div className="big">{latest.msgCount.toLocaleString('nl-NL')}</div>
+          <div className="muted small">{latest.deviceName} · gemeten {timeOf(latest.timestamp)}</div>
+        </div>
+      </div>
+    </div>
+  )
 }

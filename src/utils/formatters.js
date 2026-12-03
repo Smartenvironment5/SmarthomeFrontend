@@ -1,65 +1,21 @@
-export function formatTime(timestamp) {
-  if (!timestamp) return '--:--';
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return '--:--';
-  return date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
+
+export const METRICS = {
+  temperature: { label: 'Temperatuur', icon: 'device_thermostat', unit: '°C', lo: 18, hi: 24, min: 16, max: 26, dec: 1, range: [-30, 60] },
+  humidity: { label: 'Luchtvochtigheid', icon: 'humidity_percentage', unit: '%', lo: 40, hi: 60, min: 20, max: 80, dec: 0, range: [0, 100] },
+  pressure: { label: 'Luchtdruk', icon: 'speed', unit: 'hPa', lo: 990, hi: 1030, min: 980, max: 1040, dec: 0, range: [900, 1100] },
 }
 
-export function parseSensorMetrics(rawData, room = 'Woonkamer') {
-  if (!rawData) return null;
-
-  const temp = rawData.temperature ?? rawData.Temperature;
-  const humidity = rawData.humidity ?? rawData.Humidity;
-  const pressure = rawData.pressure ?? rawData.Pressure;
-  const time = formatTime(rawData.timestamp ?? rawData.Timestamp);
-  const sensorName = rawData.deviceId ?? rawData.sensorName ?? 'Sensor-01';
-
-  return [
-    {
-      id: 'temperature',
-      title: 'Temperatuur',
-      value: temp != null ? Number(temp).toFixed(1).replace('.', ',') : '--',
-      unit: '°C',
-      status: temp > 24 ? 'Te hoog' : temp < 18 ? 'Te laag' : 'Normaal',
-      isWarning: temp > 24 || temp < 18,
-      footer: `Grens 18–24 °C · ${time}`,
-      min: 18,
-      max: 24,
-      room,
-    },
-    {
-      id: 'humidity',
-      title: 'Luchtvochtigheid',
-      value: humidity != null ? Math.round(Number(humidity)) : '--',
-      unit: '%',
-      status: humidity > 60 ? 'Te hoog' : humidity < 30 ? 'Te laag' : 'Normaal',
-      isWarning: humidity > 60 || humidity < 30,
-      footer: `Grens 30–60 % · ${time}`,
-      min: 30,
-      max: 60,
-      room,
-    },
-    {
-      id: 'pressure',
-      title: 'Luchtdruk',
-      value: pressure != null ? Math.round(Number(pressure)) : '--',
-      unit: 'hPa',
-      status: pressure > 1030 ? 'Te hoog' : pressure < 990 ? 'Te laag' : 'Normaal',
-      isWarning: pressure > 1030 || pressure < 990,
-      footer: `Grens 990–1030 hPa · ${time}`,
-      min: 990,
-      max: 1030,
-      room,
-    },
-    {
-      id: 'measurements',
-      title: 'Metingen',
-      value: rawData.totalMeasurements ?? '1.284',
-      unit: '',
-      status: null,
-      isWarning: false,
-      footer: `${sensorName} · gemeten ${time}`,
-      room,
-    },
-  ];
+export const STATUS = {
+  ok: { text: 'Normaal', icon: 'check_circle', cls: 'ok' },
+  high: { text: 'Te hoog', icon: 'arrow_upward', cls: 'high' },
+  low: { text: 'Te laag', icon: 'arrow_downward', cls: 'low' },
+  invalid: { text: 'Ongeldig', icon: 'error', cls: 'invalid' },
 }
+
+export const fmt = (v, dec) => v.toFixed(dec).replace('.', ',')
+export const isValid = (key, v) => v >= METRICS[key].range[0] && v <= METRICS[key].range[1]
+export const statusOf = (key, v) =>
+  !isValid(key, v) ? 'invalid' : v > METRICS[key].hi ? 'high' : v < METRICS[key].lo ? 'low' : 'ok'
+
+export const timeOf = (ts) =>
+  new Date(ts).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' })

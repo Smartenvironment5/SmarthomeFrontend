@@ -1,33 +1,55 @@
-import { Link } from 'react-router-dom';
-import Navbar from './Navbar';
-import './MainLayout.css';
+import { useState } from 'react'
+import Navbar, { AccountTopbar } from './Navbar.jsx'
+import CreateAccount from './CreateAccount.jsx'
+import SensorDashboard from './SensorDashboard.jsx'
+import DashboardPage from '../pages/DashboardPage.jsx'
+import { timeOf } from '../utils/formatters.js'
 
-export default function MainLayout({ selectedRoom, onSelectRoom, title, breadcrumb, children }) {
-  const displayTitle = title || selectedRoom;
-  const displayBreadcrumb =
-    breadcrumb || (selectedRoom === 'Overzicht' ? 'Overzicht' : `Overzicht / ${selectedRoom}`);
+export default function MainLayout({ devices, error, isAdmin, onLogout }) {
+  const [view, setView] = useState('overview') // 'overview', 'account' of een deviceId
+  const [menu, setMenu] = useState(false)
+  const room = devices.find((d) => d.deviceId === view)
+  const isAccount = isAdmin && view === 'account'
+  const lastTs = devices.map((d) => d.timestamp).sort().at(-1)
+
+  const nav = [{ id: 'overview', icon: 'dashboard', label: 'Overzicht' }].concat(
+    devices.map((d) => ({ id: d.deviceId, icon: 'sensors', label: d.deviceName })),
+  )
+  const go = (id) => {
+    setView(id)
+    setMenu(false)
+  }
+
+  let crumb = `Alle kamers${lastTs ? ` · laatst bijgewerkt ${timeOf(lastTs)}` : ''}`
+  let title = 'Overzicht'
+  if (room) [crumb, title] = [`Overzicht / ${room.deviceName}`, room.deviceName]
+  if (isAccount) [crumb, title] = ['Beheer', 'Account aanmaken']
 
   return (
-    <div className="app-shell">
-      <Navbar selectedRoom={selectedRoom} onSelectRoom={onSelectRoom} />
+    <div className="app">
+      <Navbar nav={nav} activeId={view} onSelect={go} />
 
-      <div className="app-main">
-        <header className="app-header">
-          <div>
-            <p className="app-header__breadcrumb">{displayBreadcrumb}</p>
-            <h1 className="app-header__title">{displayTitle}</h1>
-          </div>
+      <main className="main">
+        <AccountTopbar
+          crumb={crumb}
+          title={title}
+          menuOpen={menu}
+          onToggleMenu={() => setMenu(!menu)}
+          isAdmin={isAdmin}
+          onSelectAccount={() => go('account')}
+          onLogout={onLogout}
+        />
 
-          <Link to="/profile" className="profile-btn" aria-label="Profiel en API-instellingen">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-            </svg>
-          </Link>
-        </header>
-
-        <main>{children}</main>
-      </div>
+        {isAccount ? (
+          <CreateAccount />
+        ) : (
+          <>
+            {error && <div className="card error-card" role="alert">{error}</div>}
+            {!error && devices.length === 0 && <div className="card muted">Nog geen sensordata ontvangen van de backend.</div>}
+            {room ? <DashboardPage key={room.deviceId} latest={room} /> : <SensorDashboard devices={devices} open={setView} />}
+          </>
+        )}
+      </main>
     </div>
-  );
+  )
 }

@@ -1,178 +1,87 @@
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Filler,
-} from 'chart.js';
-import { Line } from 'react-chartjs-2';
+import { useState } from 'react'
+import { Line } from 'react-chartjs-2'
+import { CategoryScale, Chart as ChartJS, Filler, Legend, LinearScale, LineElement, PointElement, Tooltip } from 'chart.js'
+import { METRICS, isValid, timeOf } from '../utils/formatters.js'
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Filler);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend)
+ChartJS.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif"
+ChartJS.defaults.color = '#5A5650'
 
-const DEFAULT_LABELS = [
-  '00:00', '', '', '', '', '',
-  '06:00', '', '', '', '', '',
-  '12:00', '', '', '', '', '',
-  '18:00', '', '', '', '', 'Nu',
-];
+const PERIODES = [
+  { label: '30 min', uren: 0.5 },
+  { label: '1 uur', uren: 1 },
+  { label: '2 uur', uren: 2 },
+  { label: '4 uur', uren: 4 },
+]
 
-function buildFallbackSeries(latestValue, min, max) {
-  const numeric = parseFloat(String(latestValue).replace(',', '.'));
-  const base = Number.isNaN(numeric) ? (min + max) / 2 : numeric;
-  const spread = (max - min) * 0.18;
-
-  const offsets = [
-    -0.5, -0.4, -0.55, -0.6, -0.35, -0.2,
-    -0.25, -0.1, 0.2, 0.28, 0.2, 0.35,
-    0.55, 0.42, 0.3, 0.4, 0.38, 0.1,
-    -0.02, 0.04, -0.12, -0.4, -0.42, -0.35, 0,
-  ];
-
-  return offsets.slice(0, DEFAULT_LABELS.length).map((factor, idx, arr) =>
-    idx === arr.length - 1 ? Number(base.toFixed(1)) : Number((base + factor * spread).toFixed(1))
-  );
+const base = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: { legend: { position: 'bottom', labels: { boxHeight: 3, boxWidth: 22 } } },
 }
 
-export default function SensorChart({
-  metrics,
-  activeMetricId,
-  onSelectMetric,
-  room = 'Woonkamer',
-  historyMap = {},
-}) {
-  const chartableMetrics = metrics.filter((m) => m.id !== 'measurements');
-  const activeMetric =
-    chartableMetrics.find((m) => m.id === activeMetricId) || chartableMetrics[0];
-
-  if (!activeMetric) return null;
-
-  const { min, max, unit, title, value, id } = activeMetric;
-  const series = historyMap[id] || buildFallbackSeries(value, min, max);
-  const pointCount = series.length;
-
-  const padding = (max - min) * 0.35;
-  const yMin = Math.floor(min - padding);
-  const yMax = Math.ceil(max + padding);
-
+function compareChart(readings) {
+  const t = METRICS.temperature
+  const h = METRICS.humidity
   const data = {
-    labels: DEFAULT_LABELS.slice(0, pointCount),
+    labels: readings.map((r) => timeOf(r.timestamp)),
     datasets: [
-      {
-        label: 'Gemeten',
-        data: series,
-        borderColor: '#5C5444',
-        backgroundColor: '#5C5444',
-        borderWidth: 2.2,
-        tension: 0.25,
-        pointRadius: 0,
-        pointHoverRadius: 4,
-      },
-      {
-        label: `Max ${max} ${unit}`,
-        data: Array(pointCount).fill(max),
-        borderColor: '#A34828',
-        borderWidth: 1.5,
-        borderDash: [5, 5],
-        pointRadius: 0,
-        pointHoverRadius: 0,
-      },
-      {
-        label: `Min ${min} ${unit}`,
-        data: Array(pointCount).fill(min),
-        borderColor: '#2B5B84',
-        borderWidth: 1.5,
-        borderDash: [5, 5],
-        pointRadius: 0,
-        pointHoverRadius: 0,
-        fill: '-1',
-        backgroundColor: 'rgba(76, 148, 102, 0.08)',
-      },
+      { label: `${t.label} (${t.unit})`, data: readings.map((r) => r.temperature), yAxisID: 'y', borderColor: '#695C49', borderWidth: 3, tension: 0.3, pointRadius: readings.length > 30 ? 0 : 3 },
+      { label: `${h.label} (${h.unit})`, data: readings.map((r) => r.humidity), yAxisID: 'y1', borderColor: '#1F45B8', borderWidth: 3, tension: 0.3, pointRadius: readings.length > 30 ? 0 : 3 },
     ],
-  };
+  }
+  const options = {
+    ...base,
+    scales: {
+      x: { grid: { color: '#DDD9D1' } },
+      y: { position: 'left', suggestedMin: t.min, suggestedMax: t.max, title: { display: true, text: t.unit }, grid: { color: '#E6E3DD' } },
+      y1: { position: 'right', suggestedMin: h.min, suggestedMax: h.max, title: { display: true, text: h.unit }, grid: { drawOnChartArea: false } },
+    },
+  }
+  return <Line data={data} options={options} />
+}
+
+export default function SensorChart({ readings: all, metric }) {
+  const [uren, setUren] = useState(4)
+
+  const grens = Date.now() - uren * 60 * 60 * 1000
+  const inPeriode = all.filter((r) => new Date(r.timestamp).getTime() >= grens)
+
+  const knoppen = (
+    <div className="tabs">
+      {PERIODES.map((p) => (
+        <button key={p.label} className={p.uren === uren ? 'active' : ''} onClick={() => setUren(p.uren)}>
+          {p.label}
+        </button>
+      ))}
+    </div>
+  )
+
+  const keys = metric === 'compare' ? ['temperature', 'humidity'] : [metric]
+  const readings = inPeriode.filter((r) => keys.every((k) => isValid(k, r[k])))
+  if (readings.length === 0) return <div className="chart-wrap">{knoppen}<p className="muted">Geen geldige metingen in deze periode.</p></div>
+  if (metric === 'compare') return <div className="chart-wrap">{knoppen}<div className="chart-canvas">{compareChart(readings)}</div></div>
+  const m = METRICS[metric]
+
+  const flat = (v) => readings.map(() => v)
+  const data = {
+    labels: readings.map((r) => timeOf(r.timestamp)),
+    datasets: [
+      { label: 'Gemeten', data: readings.map((r) => r[metric]), borderColor: '#695C49', backgroundColor: 'rgba(105,92,73,0.1)', fill: 'origin', borderWidth: 3, tension: 0.3, pointRadius: readings.length > 30 ? 0 : 3 },
+      { label: `Max ${m.hi} ${m.unit}`, data: flat(m.hi), borderColor: '#A13F00', borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0 },
+      { label: `Min ${m.lo} ${m.unit}`, data: flat(m.lo), borderColor: '#1F45B8', borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, fill: '-1', backgroundColor: 'rgba(29,107,63,0.07)' },
+    ],
+  }
 
   const options = {
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: { display: false },
-      tooltip: {
-        callbacks: {
-          label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y} ${unit}`,
-        },
-      },
-    },
+    ...base,
     scales: {
-      x: {
-        grid: { color: 'rgba(0, 0, 0, 0.05)' },
-        ticks: { color: '#6E6A61', maxRotation: 0, autoSkip: false },
-      },
-      y: {
-        min: yMin,
-        max: yMax,
-        grid: { color: 'rgba(0, 0, 0, 0.06)' },
-        ticks: {
-          color: '#6E6A61',
-          callback: (val) => (unit === '°C' ? `${val}°` : `${val}`),
-        },
-      },
+      x: { grid: { color: '#DDD9D1' } },
+      y: { suggestedMin: m.min, suggestedMax: m.max, grid: { color: '#E6E3DD' } },
     },
-  };
+  }
 
-  return (
-    <section className="chart-card">
-      <div className="chart-card__header">
-        <div>
-          <h2 className="chart-card__title">
-            {title} ({unit})
-          </h2>
-          <p className="chart-card__subtitle">
-            Laatste 24 uur · {room} · grens {min}–{max} {unit}
-          </p>
-        </div>
-
-        <div className="chart-tabs" role="tablist">
-          {chartableMetrics.map((metric) => (
-            <button
-              key={metric.id}
-              type="button"
-              role="tab"
-              aria-selected={metric.id === activeMetric.id}
-              className={`chart-tabs__btn ${
-                metric.id === activeMetric.id ? 'chart-tabs__btn--active' : ''
-              }`}
-              onClick={() => onSelectMetric(metric.id)}
-            >
-              {metric.title}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="chart-card__canvas">
-        <Line data={data} options={options} />
-      </div>
-
-      <div className="chart-legend">
-        <span className="chart-legend__item">
-          <span className="chart-legend__line chart-legend__line--solid" />
-          Gemeten
-        </span>
-        <span className="chart-legend__item">
-          <span className="chart-legend__line chart-legend__line--max" />
-          Max {max} {unit}
-        </span>
-        <span className="chart-legend__item">
-          <span className="chart-legend__line chart-legend__line--min" />
-          Min {min} {unit}
-        </span>
-        <span className="chart-legend__item">
-          <span className="chart-legend__range" />
-          Normaal bereik
-        </span>
-      </div>
-    </section>
-  );
+  return <div className="chart-wrap">{knoppen}<div className="chart-canvas"><Line data={data} options={options} /></div></div>
 }
