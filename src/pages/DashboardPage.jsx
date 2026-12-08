@@ -1,70 +1,56 @@
-import { useEffect, useState } from "react";
-import SensorChart from "../components/SensorChart.jsx";
-import { Badge } from "../components/SensorCard.jsx";
-import {
-  POLL_MS,
-  fetchTelemetry,
-  fetchWeatherHistory,
-} from "../api/sensorService.js";
-import { METRICS, fmt, statusOf, timeOf } from "../utils/formatters.js";
+import { useEffect, useState } from 'react'
+import SensorChart from '../components/SensorChart.jsx'
+import { Badge } from '../components/SensorCard.jsx'
+import { POLL_MS, fetchTelemetry, fetchWeatherHistory } from '../api/sensorService.js'
+import { METRICS, fmt, statusOf, timeOf } from '../utils/formatters.js'
 
-const KEYS = Object.keys(METRICS);
+const KEYS = Object.keys(METRICS)
 
 export default function DashboardPage({ latest }) {
-  const [metric, setMetric] = useState("temperature");
-  const [readings, setReadings] = useState(null); // null = laden
-  const [error, setError] = useState("");
-  const [buiten, setBuiten] = useState([]); // buitenweer van de afgelopen uren
-  const [metBuiten, setMetBuiten] = useState(false); // binnen en buiten vergelijken aan/uit
-  const id = latest.deviceId;
+  const [metric, setMetric] = useState('temperature')
+  const [readings, setReadings] = useState(null) // null = laden
+  const [error, setError] = useState('')
+  const [buiten, setBuiten] = useState([]) // buitenweer van de afgelopen uren
+  const [metBuiten, setMetBuiten] = useState(false) // binnen en buiten vergelijken aan/uit
+  const id = latest.deviceId
 
   useEffect(() => {
-    let stop = false;
+    let stop = false
     async function load() {
       try {
-        const list = await fetchTelemetry(id);
+        const list = await fetchTelemetry(id)
         if (!stop) {
-          setReadings(list);
-          setError("");
+          setReadings(list)
+          setError('')
         }
       } catch {
-        if (!stop)
-          setError(
-            "Historie kon niet worden opgehaald. Probeer het later opnieuw.",
-          );
+        if (!stop) setError('Historie kon niet worden opgehaald. Probeer het later opnieuw.')
       }
     }
-    load();
-    const timer = setInterval(load, POLL_MS);
+    load()
+    const timer = setInterval(load, POLL_MS)
     return () => {
-      stop = true;
-      clearInterval(timer);
-    };
-  }, [id]);
+      stop = true
+      clearInterval(timer)
+    }
+  }, [id])
 
   // Buitenweer ophalen, elke 15 minuten (zo vaak ververst Open-Meteo)
   useEffect(() => {
     async function loadBuiten() {
       try {
-        setBuiten(await fetchWeatherHistory());
+        setBuiten(await fetchWeatherHistory())
       } catch {
-        setBuiten([]); // dan is er geen vergelijk-knop
+        setBuiten([]) // dan is er geen vergelijk-knop
       }
     }
-    loadBuiten();
-    const timer = setInterval(loadBuiten, 15 * 60 * 1000);
-    return () => clearInterval(timer);
-  }, []);
+    loadBuiten()
+    const timer = setInterval(loadBuiten, 15 * 60 * 1000)
+    return () => clearInterval(timer)
+  }, [])
 
-  const from =
-    readings?.[0] &&
-    new Date(readings[0].timestamp).toLocaleString("nl-NL", {
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "Europe/Amsterdam",
-    });
-  const m = METRICS[metric];
+  const from = readings?.[0] && new Date(readings[0].timestamp).toLocaleString('nl-NL', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' })
+  const m = METRICS[metric]
 
   return (
     <div className="stack">
@@ -72,35 +58,21 @@ export default function DashboardPage({ latest }) {
         <div className="chart-head">
           <div>
             <div className="chart-title">
-              {metBuiten
-                ? `${m.label} binnen en buiten (${m.unit})`
-                : `${m.label} (${m.unit})`}
+              {metBuiten ? `${m.label} binnen en buiten (${m.unit})` : `${m.label} (${m.unit})`}
             </div>
             <div className="muted small">
-              {from ? `Sinds ${from}` : "Historie"} · {latest.deviceName}
-              {metBuiten
-                ? " (Urban Sense) en Rijswijk (Open-Meteo)"
-                : ` · grens ${m.lo}–${m.hi} ${m.unit}`}
+              {from ? `Sinds ${from}` : 'Historie'} · {latest.deviceName}
+              {metBuiten ? ' (Urban Sense) en Rijswijk (Open-Meteo)' : ` · grens ${m.lo}–${m.hi} ${m.unit}`}
             </div>
           </div>
           <div className="tabs">
             {KEYS.map((k) => (
-              <button
-                key={k}
-                className={k === metric ? "active" : ""}
-                onClick={() => setMetric(k)}
-              >
-                {METRICS[k].label}
-              </button>
+              <button key={k} className={k === metric ? 'active' : ''} onClick={() => setMetric(k)}>{METRICS[k].label}</button>
             ))}
           </div>
         </div>
         <div className="chart-box">
-          {error ? (
-            <p className="error">{error}</p>
-          ) : readings === null ? (
-            <p className="muted">Historie laden…</p>
-          ) : (
+          {error ? <p className="error">{error}</p> : readings === null ? <p className="muted">Historie laden…</p> : (
             <SensorChart
               readings={readings}
               metric={metric}
@@ -115,44 +87,28 @@ export default function DashboardPage({ latest }) {
 
       <div className="panel-grid">
         {KEYS.map((k) => {
-          const s = statusOf(k, latest[k]);
+          const s = statusOf(k, latest[k])
           return (
             <div key={k} className={`card panel ring-${s}`}>
               <div className="room-name small-name">
-                <div className="icon-box">
-                  <span className="ms" aria-hidden="true">
-                    {METRICS[k].icon}
-                  </span>
-                </div>
+                <div className="icon-box"><span className="ms" aria-hidden="true">{METRICS[k].icon}</span></div>
                 {METRICS[k].label}
               </div>
-              <div className="big">
-                {s === "invalid" ? "—" : fmt(latest[k], METRICS[k].dec)}
-                <small>{METRICS[k].unit}</small>
-              </div>
+              <div className="big">{s === 'invalid' ? '—' : fmt(latest[k], METRICS[k].dec)}<small>{METRICS[k].unit}</small></div>
               <Badge status={s} />
-              <div className="muted small">
-                Grens {METRICS[k].lo}–{METRICS[k].hi} {METRICS[k].unit} ·{" "}
-                {timeOf(latest.timestamp)}
-              </div>
+              <div className="muted small">Grens {METRICS[k].lo}–{METRICS[k].hi} {METRICS[k].unit} · {timeOf(latest.timestamp)}</div>
             </div>
-          );
+          )
         })}
         <div className="card panel">
           <div className="room-name small-name">
-            <div className="icon-box">
-              <span className="ms" aria-hidden="true">
-                sensors
-              </span>
-            </div>
+            <div className="icon-box"><span className="ms" aria-hidden="true">sensors</span></div>
             Metingen
           </div>
-          <div className="big">{latest.msgCount.toLocaleString("nl-NL")}</div>
-          <div className="muted small">
-            {latest.deviceName} · gemeten {timeOf(latest.timestamp)}
-          </div>
+          <div className="big">{latest.msgCount.toLocaleString('nl-NL')}</div>
+          <div className="muted small">{latest.deviceName} · gemeten {timeOf(latest.timestamp)}</div>
         </div>
       </div>
     </div>
-  );
+  )
 }

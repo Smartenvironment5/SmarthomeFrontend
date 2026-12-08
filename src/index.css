@@ -148,6 +148,7 @@ select { height: 52px; border-radius: 14px; border: 1.5px solid #aaa; background
 .chart-wrap .tabs { align-self: flex-start; }
 .chart-canvas { position: relative; flex: 1; min-height: 0; }
 
+
 /* Knoppen boven de grafiek: periode links, vergelijken met buiten rechts */
 .chart-tools { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 /* Regel met binnen, buiten en het verschil */
